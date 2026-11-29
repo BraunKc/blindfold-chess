@@ -155,8 +155,8 @@ class MoveEntry {
     const state = await this.game.move(notation)
     if (!state) return
 
+    this.clear()
     if (!state.is_over) {
-      this.clear()
       this.cells[0].focus()
       return
     }
