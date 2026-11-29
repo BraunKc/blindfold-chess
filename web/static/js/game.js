@@ -10,10 +10,9 @@ class Game {
     if (!notation) return
 
     try {
-      // СДЕЛАТЬ ОКОНЧАНИЕ ПАРТИИ
       const res = await this.api.isPromotion(notation)
       if (res.is_promotion) {
-        const piece = await this.promotionModal.open(this.state.turn ?? 'w')
+        const piece = await this.promotionModal.open(this.state?.turn ?? 'w')
         if (!piece) return
 
         notation += piece
@@ -22,10 +21,10 @@ class Game {
       const state = await this.api.move(notation)
       this.state = state
       this.stateView.render(state)
-      return true
+      return state
     } catch (err) {
       this.notifier.showError(err.message)
-      return false
+      return null
     }
   }
 
@@ -36,12 +35,14 @@ class Game {
 }
 
 class MoveEntry {
-  constructor(game, input, cells, moveBtn) {
+  constructor(game, input, cells, moveBtn, actionBtns) {
     this.game = game
     this.input = input
     this.cells = cells
     this.moveBtn = moveBtn
+    this.actionBtns = actionBtns
 
+    this.#init()
     this.#addListeners()
   }
 
@@ -49,6 +50,68 @@ class MoveEntry {
     this.cells.forEach((el) => {
       el.value = ''
     })
+  }
+
+  disable() {
+    this.cells.forEach((el) => {
+      el.disabled = true
+    })
+    this.moveBtn.disabled = true
+  }
+
+  enable() {
+    this.cells.forEach((el) => {
+      el.disabled = false
+    })
+    this.moveBtn.disabled = false
+  }
+
+  showEndBtns() {
+    this.moveBtn.classList.add('hidden')
+    this.actionBtns.forEach((el) => {
+      if (el === this.moveBtn) return
+
+      el.classList.remove('hidden')
+    })
+  }
+
+  hideEndBtns() {
+    this.moveBtn.classList.remove('hidden')
+    this.actionBtns.forEach((el) => {
+      if (el === this.moveBtn) return
+
+      el.classList.add('hidden')
+    })
+  }
+
+  async #copyPGN() {
+    try {
+      await navigator.clipboard.writeText(this.game.state.pgn)
+      this.game.notifier.showMessage('PGN скопирован!')
+    } catch (err) {
+      this.game.notifier.showError(err.message)
+    }
+  }
+
+  async #saveGame() {
+    try {
+      const res = await this.game.api.save()
+      this.game.notifier.showMessage(`Сохранено под id ${res.id}`)
+    } catch (err) {
+      this.game.notifier.showError(err.message)
+    }
+  }
+
+  async #restartGame() {
+    try {
+      const state = await this.game.api.reset()
+      this.game.state = state
+      this.hideEndBtns()
+      this.enable()
+      this.game.stateView.render(state)
+    } catch (err) {
+      this.game.notifier.showError(err.message)
+    }
   }
 
   #getNextCell(cell) {
@@ -89,11 +152,17 @@ class MoveEntry {
   }
 
   async #submit(notation) {
-    const ok = await this.game.move(notation)
-    if (ok) {
+    const state = await this.game.move(notation)
+    if (!state) return
+
+    if (!state.is_over) {
       this.clear()
       this.cells[0].focus()
+      return
     }
+
+    this.disable()
+    this.showEndBtns()
   }
 
   async #onEnter(e) {
@@ -161,6 +230,13 @@ class MoveEntry {
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.#onArrows(e)
   }
 
+  #init() {
+    if (this.game.state?.is_over) {
+      this.disable()
+      this.showEndBtns()
+    }
+  }
+
   #addListeners() {
     this.input.addEventListener('focusin', (e) => this.#onFocus(e))
     this.input.addEventListener('input', (e) => this.#onInput(e))
@@ -169,6 +245,21 @@ class MoveEntry {
     this.moveBtn.addEventListener('click', () =>
       this.#submit(this.#getNotation()),
     )
+    this.actionBtns.forEach((el) => {
+      if (el === this.moveBtn) return
+
+      switch (el.id) {
+        case 'copyBtn':
+          el.addEventListener('click', () => this.#copyPGN())
+          break
+        case 'saveBtn':
+          el.addEventListener('click', () => this.#saveGame())
+          break
+        case 'restartBtn':
+          el.addEventListener('click', () => this.#restartGame())
+          break
+      }
+    })
   }
 }
 
@@ -190,7 +281,7 @@ class StateView {
     li.classList.add('hide')
     this.lastMoves.prepend(li)
 
-    li.offsetHeight
+    void li.offsetHeight
     li.classList.remove('hide')
   }
 
@@ -203,6 +294,11 @@ class StateView {
     lastEl.addEventListener('transitionend', () => lastEl.remove(), {
       once: true,
     })
+  }
+
+  renderWinner(winner) {
+    if (!winner) return
+    this.turn.innerText = winner === 'w' ? 'белые победили' : 'черные победили'
   }
 
   renderTurn(turn) {
@@ -237,8 +333,12 @@ class StateView {
   render(state) {
     if (!state) return
 
-    this.renderTurn(state.turn)
+    if (state.is_over) this.renderWinner(state.turn === 'w' ? 'b' : 'w')
+    else this.renderTurn(state.turn)
 
+    if (state.last_moves?.length === 0) {
+      this.lastMoves.replaceChildren()
+    }
     if (this.lastMoves.children.length === 0) {
       this.renderLastMoves(state.last_moves)
     } else {

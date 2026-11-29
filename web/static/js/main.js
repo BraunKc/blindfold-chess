@@ -21,4 +21,5 @@ try {
 const inputEl = document.getElementById('moveInput')
 const cellsEls = document.querySelectorAll('.move-cell')
 const moveBtnEl = document.getElementById('moveBtn')
-new MoveEntry(game, inputEl, cellsEls, moveBtnEl)
+const actionBtnsEls = document.querySelectorAll('.action-btn')
+new MoveEntry(game, inputEl, cellsEls, moveBtnEl, actionBtnsEls)

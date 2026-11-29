@@ -20,13 +20,19 @@ main {
   gap: var(--padding-low);
 }
 
+.btns-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--padding-low);
+}
+
 .move-input {
   display: flex;
   gap: var(--padding-low);
 }
 
 .move-cell,
-.move-btn {
+.action-btn {
   width: 3rem;
   height: 3rem;
   text-align: center;
@@ -44,20 +50,37 @@ main {
     transform var(--delay-low);
 }
 
-.move-btn {
+.move-cell:disabled,
+.action-btn:disabled {
+  cursor: default;
+}
+
+.action-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   transition: background-color var(--delay-low);
 }
 
-.move-cell:hover {
+.action-btn svg {
+  fill: currentColor;
+  width: 2rem;
+}
+
+.action-btn.hidden {
+  display: none;
+}
+
+.move-cell:not(:disabled):hover {
   background-color: var(--color-bg-tertiary);
 }
 
-.move-cell:focus {
+.move-cell:not(:disabled):focus {
   background-color: var(--color-bg-tertiary);
   transform: translateY(-2px);
 }
 
-.move-btn:hover {
+.action-btn:not(:disabled):hover {
   background-color: var(--color-bg-tertiary);
 }
 
